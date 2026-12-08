@@ -55,3 +55,9 @@ The kit is synthesized, so it works with no audio files. To use recorded samples
 ```
 
 Drum ids are listed in `src/domain/drums.ts`. Any drum without a sample keeps its synthesized sound.
+
+## Live demo (GitHub Pages)
+
+**https://yanayzag.github.io/FullDrumsApp/**
+
+`.github/workflows/deploy.yml` builds, tests and publishes the app on every push. One-time setup: in the repository go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
