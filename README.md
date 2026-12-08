@@ -36,6 +36,7 @@ npm run build
 | 6 | Two-way translator between hits and drum notation (VexFlow). The score is editable: clicking the staff adds or removes notes, and the kit, grid and score always show the same rhythm | `src/notation/model.ts`, `src/notation/renderScore.ts`, `src/ui/ScoreView.tsx` |
 | 7 | Desktop browser SPA (Vite, React, TypeScript), Hebrew RTL and English | |
 | 8 | Print the score on A4 with a title, tempo and a drum legend (also works as "Save as PDF"). MIDI export | `src/notation/print.ts`, `src/notation/midi.ts` |
+| 9b | Bars: add, insert before/after, duplicate or delete any bar from the step-editor bar header, the score (hover a bar, or right-click it), or the −/+ bar counter. Later bars shift and undo covers it | `src/domain/bars.ts`, `src/ui/BarTools.tsx` |
 | 9 | REC button (count-in, overdub or replace, adjustable quantize) and a Play/Edit mode switch | `src/audio/Scheduler.ts` |
 | 10 | Projects: autosave, rename, duplicate, archive and restore, delete, export and import JSON (stored in the browser's IndexedDB) | `src/ui/ProjectsDialog.tsx`, `src/storage/` |
 

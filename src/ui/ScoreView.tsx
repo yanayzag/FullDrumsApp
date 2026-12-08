@@ -13,7 +13,8 @@ import { applyStaffClick, pitchFromStep, toNotation } from '../notation/model';
 import { hitTest, renderScore, type ScoreGeom } from '../notation/renderScore';
 import { printScore } from '../notation/print';
 import { exportMidi } from '../notation/midi';
-import { useProject } from '../state/projectStore';
+import { MAX_BARS, useProject } from '../state/projectStore';
+import { BarTools, useBarMenu } from './BarTools';
 import { useSettings } from '../state/settingsStore';
 
 export function ScoreView({ editable }: { editable: boolean }) {
@@ -29,6 +30,17 @@ export function ScoreView({ editable }: { editable: boolean }) {
   const hoverLabel = useRef<HTMLDivElement>(null);
   const geom = useRef<ScoreGeom | null>(null);
   const [width, setWidth] = useState(1000);
+  const [hoverBar, setHoverBar] = useState<number | null>(null);
+  const barMenu = useBarMenu();
+  const barAt = (e: React.MouseEvent) => {
+    const g = geom.current;
+    if (!g || !host.current) return null;
+    const r = host.current.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    const st = g.staves.find((st) => x >= st.x0 && x <= st.x1 && y >= st.yTop - 70 && y <= st.yBottom + 50);
+    return st ? st.bar : null;
+  };
   const [tool, setTool] = useState<{ drum: DrumId | 'auto'; articulation: Articulation }>({ drum: 'auto', articulation: 'normal' });
 
   const score = useMemo(() => toNotation(project), [project]);
@@ -91,6 +103,8 @@ export function ScoreView({ editable }: { editable: boolean }) {
 
   const onMove = (e: React.PointerEvent) => {
     if (!editable) return;
+    const b = barAt(e);
+    if (b !== hoverBar) setHoverBar(b);
     const l = locate(e);
     const h = hover.current;
     const hl = hoverLabel.current;
@@ -135,6 +149,9 @@ export function ScoreView({ editable }: { editable: boolean }) {
         )}
         <div className="row">
           <label><input type="checkbox" checked={showLegend} onChange={(e) => setShowLegend(e.target.checked)} />{t('includeLegend')}</label>
+          {editable && (
+            <button onClick={() => useProject.getState().appendBar()} disabled={project.bars >= MAX_BARS} data-testid="score-append-bar">＋ {t('addBar')}</button>
+          )}
           <button onClick={() => exportMidi(project)}>🎹 {t('exportMidi')}</button>
           <button className="primary" onClick={() => printScore(project, { lang, legend: showLegend })} data-testid="print">🖨 {t('print')}</button>
         </div>
@@ -143,7 +160,8 @@ export function ScoreView({ editable }: { editable: boolean }) {
         className="score-paper"
         ref={paper}
         onPointerMove={onMove}
-        onPointerLeave={() => { if (hover.current) hover.current.style.display = 'none'; if (hoverLabel.current) hoverLabel.current.style.display = 'none'; }}
+        onContextMenu={(e) => { if (!editable) return; const b = barAt(e); if (b !== null) barMenu.open(b, e); }}
+        onPointerLeave={() => { setHoverBar(null); if (hover.current) hover.current.style.display = 'none'; if (hoverLabel.current) hoverLabel.current.style.display = 'none'; }}
         onPointerDown={onDown}
         style={{ cursor: editable ? 'crosshair' : 'default' }}
         data-testid="score"
@@ -152,7 +170,18 @@ export function ScoreView({ editable }: { editable: boolean }) {
         <div className="playhead" ref={playhead} />
         <div className="score-hover" ref={hover} />
         <div className="score-hover-label" ref={hoverLabel} />
+        {editable && hoverBar !== null && hoverBar < project.bars && geom.current?.staves[hoverBar] && (() => {
+          const st = geom.current!.staves[hoverBar];
+          return (
+            <div className="score-bar-tools" style={{ left: (st.x0 + st.x1) / 2, top: Math.max(2, st.yTop - 62) }}
+              onPointerDown={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
+              {t('bar')} {hoverBar + 1}
+              <BarTools bar={hoverBar} />
+            </div>
+          );
+        })()}
       </div>
+      {barMenu.element}
     </div>
   );
 }

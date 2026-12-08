@@ -146,6 +146,18 @@ label { color: var(--muted); font-size: 13px; display: inline-flex; gap: 6px; al
 .ctx-menu button { display: block; width: 100%; text-align: start; border: 0; background: transparent; }
 .ctx-menu button:hover { background: rgba(192, 76, 255, 0.25); }
 
+/* bar management */
+.grid .barrow { display: flex; align-items: stretch; }
+.grid .barrow .lbl { height: 30px; color: var(--neon-soft); }
+.grid .barhead { flex: none; height: 30px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 6px; border-left: 1px solid var(--neon); background: linear-gradient(180deg, rgba(192, 76, 255, 0.18), rgba(192, 76, 255, 0.04)); }
+.grid .barhead .barnum { font-size: 12px; font-weight: 700; color: var(--neon-soft); white-space: nowrap; }
+.bar-tools { display: inline-flex; gap: 3px; opacity: 0.45; transition: opacity 0.15s; }
+.barhead:hover .bar-tools, .score-bar-tools:hover .bar-tools, .bar-tools:focus-within { opacity: 1; }
+.bar-tools button { padding: 0 6px; font-size: 12px; line-height: 20px; border-radius: 5px; }
+.grid .add-bar { flex: none; margin: 2px 4px; padding: 0; font-size: 16px; color: var(--neon-soft); border-style: dashed; }
+.score-bar-tools { position: absolute; transform: translateX(-50%); z-index: 4; background: rgba(38, 20, 54, 0.9); border: 1px solid var(--neon); border-radius: 7px; padding: 2px 4px; display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--neon-soft); direction: ltr; }
+.score-bar-tools .bar-tools { opacity: 1; }
+
 /* score */
 .score-paper { background: #fbf8f2; border-radius: 8px; position: relative; overflow: hidden; direction: ltr; cursor: crosshair; min-height: 120px; }
 .score-paper svg { display: block; }

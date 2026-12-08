@@ -3,7 +3,8 @@ import { toggleRecord, togglePlay } from '../audio/Scheduler';
 import { RESOLUTIONS, type GridResolution } from '../domain/project';
 import { bpmFromTaps } from '../domain/timing';
 import { useT } from '../i18n/strings';
-import { useProject } from '../state/projectStore';
+import { MAX_BARS, useProject } from '../state/projectStore';
+import { confirmDeleteBar } from './barActions';
 import { useTransport } from '../state/transportStore';
 import { Metronome } from './Metronome';
 
@@ -11,7 +12,7 @@ export function Transport() {
   const { t } = useT();
   const tr = useTransport();
   const project = useProject((s) => s.project);
-  const { setBpm, setBars, setBeatsPerBar, setResolution, undo, redo, clear } = useProject.getState();
+  const { setBpm, appendBar, setBeatsPerBar, setResolution, undo, redo, clear } = useProject.getState();
   const canUndo = useProject((s) => s.past.length > 0);
   const canRedo = useProject((s) => s.future.length > 0);
   const taps = useRef<number[]>([]);
@@ -67,7 +68,9 @@ export function Transport() {
           </label>
           <label>
             {t('bars')}
-            <input type="number" min={1} max={32} value={project.bars} onChange={(e) => setBars(Number(e.target.value) || 1)} style={{ width: 52 }} />
+            <button onClick={() => confirmDeleteBar(project.bars - 1)} disabled={project.bars <= 1} title={t('removeLastBar')} data-testid="bars-minus">−</button>
+            <strong data-testid="bars-count" style={{ minWidth: 20, textAlign: 'center', color: 'var(--text)' }}>{project.bars}</strong>
+            <button onClick={appendBar} disabled={project.bars >= MAX_BARS} title={project.bars >= MAX_BARS ? t('maxBars') : t('addBar')} data-testid="bars-plus">+</button>
           </label>
           <label>
             {t('grid')}

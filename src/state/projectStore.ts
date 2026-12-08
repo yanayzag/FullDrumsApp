@@ -4,13 +4,18 @@ import {
   createProject, demoHits, ticksPerSlot, uid, type DrumHit, type GridResolution, type Project,
 } from '../domain/project';
 import { slotOfTick } from '../notation/model';
+import { deleteBarHits, insertBarHits, trimHits } from '../domain/bars';
 
 const HISTORY = 100;
+export const MAX_BARS = 32;
+
+/** An undo step: the hits plus the bar count (bar operations change both). */
+interface Snapshot { hits: DrumHit[]; bars: number }
 
 interface ProjectState {
   project: Project;
-  past: DrumHit[][];
-  future: DrumHit[][];
+  past: Snapshot[];
+  future: Snapshot[];
   /** increments on every change → autosave & scheduler refresh */
   version: number;
 
@@ -23,7 +28,13 @@ interface ProjectState {
   setArticulation(drum: DrumId, slot: number, a: Articulation): void;
   clear(): void;
   setBpm(bpm: number): void;
+  /** set the bar count; shrinking deletes hits past the new end */
   setBars(bars: number): void;
+  /** insert an empty bar (or a copy of bar `copyFrom`) at position `index` */
+  insertBar(index: number, copyFrom?: number): void;
+  /** delete bar `index` with its hits; later bars move back */
+  deleteBar(index: number): void;
+  appendBar(): void;
   setBeatsPerBar(n: number): void;
   setResolution(r: GridResolution): void;
   undo(): void;
@@ -36,9 +47,10 @@ export const useProject = create<ProjectState>((set, get) => {
   const touch = (p: Partial<Project>) => {
     set((s) => ({ project: { ...s.project, ...p, updatedAt: Date.now() }, version: s.version + 1 }));
   };
+  const snap = (): Snapshot => ({ hits: get().project.hits, bars: get().project.bars });
   const pushHistory = () => {
     const s = get();
-    set({ past: [...s.past.slice(-HISTORY + 1), s.project.hits], future: [] });
+    set({ past: [...s.past.slice(-HISTORY + 1), snap()], future: [] });
   };
   const findAt = (drum: DrumId, slot: number) => {
     const { hits, resolution } = get().project;
@@ -80,21 +92,43 @@ export const useProject = create<ProjectState>((set, get) => {
     },
     clear: () => get().setHits(() => []),
     setBpm: (bpm) => touch({ bpm: Math.max(40, Math.min(240, Math.round(bpm))) }),
-    setBars: (bars) => touch({ bars: Math.max(1, Math.min(32, bars)) }),
+    setBars: (n) => {
+      const { project } = get();
+      const bars = Math.max(1, Math.min(MAX_BARS, Math.round(n)));
+      if (bars === project.bars) return;
+      pushHistory();
+      touch({ bars, hits: bars < project.bars ? trimHits(project.hits, project, bars) : project.hits });
+    },
+    insertBar: (index, copyFrom) => {
+      const { project } = get();
+      if (project.bars >= MAX_BARS) return;
+      pushHistory();
+      touch({ bars: project.bars + 1, hits: insertBarHits(project.hits, project, index, copyFrom) });
+    },
+    deleteBar: (index) => {
+      const { project } = get();
+      pushHistory();
+      if (project.bars <= 1) {
+        touch({ hits: [] });
+        return;
+      }
+      touch({ bars: project.bars - 1, hits: deleteBarHits(project.hits, project, index) });
+    },
+    appendBar: () => get().insertBar(get().project.bars),
     setBeatsPerBar: (n) => touch({ beatsPerBar: Math.max(2, Math.min(7, n)) }),
     setResolution: (resolution) => touch({ resolution }),
     checkpoint: () => pushHistory(),
     undo: () => {
       const { past, future, project } = get();
       if (!past.length) return;
-      set({ past: past.slice(0, -1), future: [project.hits, ...future] });
-      touch({ hits: past[past.length - 1] });
+      set({ past: past.slice(0, -1), future: [{ hits: project.hits, bars: project.bars }, ...future] });
+      touch({ ...past[past.length - 1] });
     },
     redo: () => {
       const { past, future, project } = get();
       if (!future.length) return;
-      set({ past: [...past, project.hits], future: future.slice(1) });
-      touch({ hits: future[0] });
+      set({ past: [...past, { hits: project.hits, bars: project.bars }], future: future.slice(1) });
+      touch({ ...future[0] });
     },
   };
 });

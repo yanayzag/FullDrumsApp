@@ -12,15 +12,18 @@ import { ARTICULATION_INFO, DRUMS, ROW_ORDER, articulationsFor, type DrumId } fr
 import { slotsPerBeat, ticksPerSlot, totalSlots, type DrumHit } from '../domain/project';
 import { useT } from '../i18n/strings';
 import { slotOfTick } from '../notation/model';
-import { useProject } from '../state/projectStore';
+import { MAX_BARS, useProject } from '../state/projectStore';
+import { BarTools, useBarMenu } from './BarTools';
 
 const LABEL_W = 150;
+const ADD_W = 56;
 const BASIC_ROWS: DrumId[] = ['crash', 'hhOpen', 'hhClosed', 'ride', 'tom1', 'tom2', 'snare', 'tom3', 'tom4', 'kick', 'hhPedal'];
 
 export function StepGrid() {
   const { t, drum: drumName, art } = useT();
   const project = useProject((s) => s.project);
-  const { toggleCell, updateHit, setArticulation, checkpoint } = useProject.getState();
+  const { toggleCell, updateHit, setArticulation, checkpoint, appendBar } = useProject.getState();
+  const barMenu = useBarMenu();
   const [showAll, setShowAll] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; drum: DrumId; slot: number } | null>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -103,14 +106,27 @@ export function StepGrid() {
         <label><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{t('showAllRows')}</label>
       </div>
       <div className="grid-scroll">
-        <div className="grid" style={{ width: LABEL_W + slots * cellW }} data-testid="step-grid">
+        <div className="grid" style={{ width: LABEL_W + slots * cellW + ADD_W }} data-testid="step-grid">
+          <div className="barrow">
+            <div className="lbl">{t('bars')}</div>
+            {Array.from({ length: project.bars }, (_, b) => (
+              <div key={b} className="barhead" style={{ width: spb * project.beatsPerBar * cellW }}
+                onContextMenu={(e) => barMenu.open(b, e)} data-testid={`bar-head-${b}`}>
+                <span className="barnum">{t('bar')} {b + 1}</span>
+                <BarTools bar={b} />
+              </div>
+            ))}
+            <button className="add-bar" style={{ width: ADD_W - 8 }} onClick={appendBar}
+              disabled={project.bars >= MAX_BARS} title={t('addBar')} data-testid="append-bar">＋</button>
+          </div>
           <div className="hdr">
             <div className="lbl" />
             {Array.from({ length: slots }, (_, s) => {
               const isBar = s % (spb * project.beatsPerBar) === 0;
               const isBeat = s % spb === 0;
               return (
-                <div key={s} className={`hcell ${isBar ? 'bar' : ''}`} style={{ width: cellW }}>
+                <div key={s} className={`hcell ${isBar ? 'bar' : ''}`} style={{ width: cellW }}
+                  onContextMenu={isBar ? (e) => barMenu.open(s / (spb * project.beatsPerBar), e) : undefined}>
                   {isBar ? s / (spb * project.beatsPerBar) + 1 : isBeat ? `·${(s / spb) % project.beatsPerBar + 1}` : ''}
                 </div>
               );
@@ -161,6 +177,7 @@ export function StepGrid() {
           <div className="playhead" ref={playhead} />
         </div>
       </div>
+      {barMenu.element}
       {menu && (
         <div className="ctx-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
           {articulationsFor(menu.drum).map((a) => (
